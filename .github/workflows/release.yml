@@ -1,0 +1,26 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Create release package
+        run: |
+          name="redmine_gcal_events-${GITHUB_REF_NAME}"
+          mkdir -p "dist/redmine_gcal_events"
+          rsync -a --exclude '.git' --exclude '.github' --exclude 'dist' ./ dist/redmine_gcal_events/
+          (cd dist && zip -qr "../${name}.zip" redmine_gcal_events && tar czf "../${name}.tar.gz" redmine_gcal_events)
+      - uses: softprops/action-gh-release@v3
+        with:
+          files: |
+            redmine_gcal_events-*.zip
+            redmine_gcal_events-*.tar.gz
+          generate_release_notes: true
