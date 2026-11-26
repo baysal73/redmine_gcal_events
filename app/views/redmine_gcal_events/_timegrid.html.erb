@@ -1,0 +1,68 @@
+<% sh, eh = RedmineGcalEvents::Config.hour_range %>
+<% px = 48 %>
+<% days = (@from..@to).to_a %>
+<% pq = @project ? { project_id: @project.identifier } : {} %>
+<% now = Time.now.in_time_zone(@tz) %>
+<% timed_all = @events.reject(&:all_day) %>
+
+<table class="eve-cal allday" data-move-url="<%= redmine_gcal_events_move_path %>" style="margin-bottom:0">
+  <tr>
+    <th style="width:48px;padding:0"></th>
+    <% days.each do |d| %>
+      <th class="<%= 'today' if d == @today %>"><%= link_to "#{day_name(d.wday)} #{d.day}.", redmine_gcal_events_path(gcal_base_params.merge(view: 'day', date: d.iso8601)) %></th>
+    <% end %>
+  </tr>
+  <tr>
+    <td style="width:48px;padding:0;font-size:0.7rem;color:#888;text-align:center"><%= l(:label_gcal_all_day_row) %></td>
+    <% days.each do |d| %>
+      <td data-date="<%= d.iso8601 %>" class="<%= 'today' if d == @today %>">
+        <% @days[d].each do |kind, obj| %>
+          <% next if kind == :event && !obj.all_day && gcal_segments([obj], d, @tz).any? { |sg| sg[:e] > sh * 60 && sg[:s] < eh * 60 } %>
+          <% if kind == :event && !obj.all_day %>
+            <%= link_to "#{obj.starts_at.in_time_zone(@tz).strftime('%H:%M')} #{obj.title}", redmine_gcal_event_path(obj), class: 'eve-item ev', style: gcal_chip_style(obj.color), title: redmine_gcal_event_when(obj) %>
+          <% else %>
+            <%= render 'chip', kind: kind, obj: obj, d: d %>
+          <% end %>
+        <% end %>
+      </td>
+    <% end %>
+  </tr>
+</table>
+
+<div class="eve-grid-scroll" id="eve-grid" data-start-hour="<%= sh %>" data-px="<%= px %>"
+     data-can-manage="<%= @can_manage ? 1 : 0 %>" data-move-url="<%= redmine_gcal_events_move_path %>"
+     data-new-url="<%= new_redmine_gcal_event_path(pq) %>" data-project="<%= @project&.identifier %>">
+  <div class="eve-grid" style="grid-template-columns:48px repeat(<%= days.size %>, minmax(0,1fr));height:<%= (eh - sh) * px %>px">
+    <div class="eve-hours">
+      <% (sh...eh).each do |h| %><span style="top:<%= (h - sh) * px %>px"><%= format('%02d:00', h) %></span><% end %>
+    </div>
+    <% days.each do |d| %>
+      <% segs = gcal_assign_columns(gcal_segments(@days[d].select { |k, _| k == :event }.map(&:last), d, @tz).select { |sg| sg[:e] > sh * 60 && sg[:s] < eh * 60 }) %>
+      <div class="eve-col <%= 'today' if d == @today %>" data-date="<%= d.iso8601 %>">
+        <% (sh...eh).each do |h| %>
+          <div class="eve-line" style="top:<%= (h - sh) * px %>px"></div>
+          <div class="eve-line half" style="top:<%= (h - sh) * px + px / 2 %>px"></div>
+        <% end %>
+        <% if d == @today && now.hour >= sh && now.hour < eh %>
+          <div class="eve-now" style="top:<%= ((now.hour * 60 + now.min) - sh * 60) * px / 60.0 %>px"></div>
+        <% end %>
+        <% segs.each do |sg| %>
+          <% ev = sg[:ev] %>
+          <% s = [sg[:s], sh * 60].max %>
+          <% e = [sg[:e], eh * 60].min %>
+          <% top = (s - sh * 60) * px / 60.0 %>
+          <% height = [(e - s) * px / 60.0, 18].max %>
+          <% w = 100.0 / sg[:cols] %>
+          <%= link_to redmine_gcal_event_path(ev), class: "eve-seg ev #{'can-move' if @can_manage && sg[:whole]}", style: "#{gcal_chip_style(ev.color)};top:#{top}px;height:#{height}px;left:calc(#{w * sg[:col]}% + 1px);width:calc(#{w}% - 3px)",
+                title: "#{ev.title} – #{redmine_gcal_event_when(ev)}",
+                data: { type: 'event', id: ev.id, date: d.iso8601, whole: (sg[:whole] ? 1 : 0), start: sg[:s], end: sg[:e] } do %>
+            <b><%= ev.title %></b>
+            <span class="tm"><%= gcal_hm(sg[:s]) %>–<%= gcal_hm(sg[:e] >= 1440 ? 1439 : sg[:e]) %><%= " · #{ev.location}" if ev.location.present? %></span>
+            <% if @can_manage && sg[:whole] %><span class="eve-resize"></span><% end %>
+          <% end %>
+        <% end %>
+      </div>
+    <% end %>
+  </div>
+</div>
+<p class="info" style="margin-top:8px"><%= l(:label_gcal_drag_hint_time) %></p>

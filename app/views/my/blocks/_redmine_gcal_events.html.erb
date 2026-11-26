@@ -1,0 +1,40 @@
+<% if RedmineGcalEvents::Access.can_view?(User.current) %>
+  <% tz = User.current.time_zone || ActiveSupport::TimeZone[RedmineGcalEvents::Config.time_zone] || ActiveSupport::TimeZone['Europe/Berlin'] %>
+  <% today = Time.now.in_time_zone(tz).to_date %>
+  <% to = today + 14 %>
+  <% events = RedmineGcalEvent.between(tz.local(today.year, today.month, today.day).utc, tz.local(to.year, to.month, to.day).utc + 1.day).order(:starts_at).limit(40).to_a %>
+  <% issues = [] %>
+  <% ids = RedmineGcalEvents::Config.tracker_ids %>
+  <% if ids.any? %>
+    <% sc = Issue.visible(User.current).where(tracker_id: ids, assigned_to_id: User.current.id)
+                 .where('COALESCE(issues.due_date, issues.start_date) BETWEEN ? AND ?', today, to) %>
+    <% sc = sc.joins(:status).where(issue_statuses: { is_closed: false }) unless RedmineGcalEvents::Config.flag?(:issue_include_closed) %>
+    <% issues = sc.includes(:project, :tracker).order(:due_date).limit(20).to_a %>
+  <% end %>
+  <% rows = Hash.new { |h, k| h[k] = [] } %>
+  <% events.each { |e| d = [e.local_start_date(tz), today].max; rows[d] << [:event, e] } %>
+  <% issues.each { |i| d = [(i.due_date || i.start_date), today].max; rows[d] << [:issue, i] } %>
+
+  <h3><%= link_to l(:label_gcal_my_upcoming), redmine_gcal_events_path %></h3>
+  <% if rows.empty? %>
+    <p class="nodata"><%= l(:label_gcal_my_nothing) %></p>
+  <% else %>
+    <table class="list" style="width:100%">
+      <% rows.sort.each do |d, items| %>
+        <tr><th colspan="2" style="text-align:left;background:#f3f3f3">
+          <%= d == today ? l(:label_today) : (d == today + 1 ? l(:label_tomorrow) : "#{day_name(d.wday)}, #{format_date(d)}") %></th></tr>
+        <% items.each do |kind, obj| %>
+          <tr>
+            <% if kind == :event %>
+              <td style="white-space:nowrap;width:5.5em"><%= obj.all_day ? l(:field_redmine_gcal_event_all_day) : obj.starts_at.in_time_zone(tz).strftime('%H:%M') %></td>
+              <td><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:<%= obj.color %>;margin-right:4px"></span><%= link_to obj.title, redmine_gcal_event_path(obj) %><%= " · #{obj.location}" if obj.location.present? %></td>
+            <% else %>
+              <td style="white-space:nowrap"><%= l(:label_issue) %></td>
+              <td><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:<%= RedmineGcalEvents::ISSUE_COLOR %>;margin-right:4px"></span><%= link_to "##{obj.id} #{obj.subject}", issue_path(obj) %> <em>(<%= obj.project.name %>)</em></td>
+            <% end %>
+          </tr>
+        <% end %>
+      <% end %>
+    </table>
+  <% end %>
+<% end %>

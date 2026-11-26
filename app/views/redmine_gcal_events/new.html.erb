@@ -1,0 +1,5 @@
+<h2><%= l(:label_redmine_gcal_event_new) %></h2>
+<%= form_tag redmine_gcal_events_path, method: :post do %>
+  <%= render 'form' %>
+  <%= submit_tag l(:button_create) %> <%= link_to l(:button_cancel), redmine_gcal_events_path %>
+<% end %>

@@ -1,0 +1,22 @@
+<% if @events.empty? && @issues.empty? %>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<% else %>
+  <table class="eve-list" style="width:100%">
+    <tr><th><%= l(:label_redmine_gcal_event_when) %></th><th><%= l(:field_redmine_gcal_event_title) %></th><th><%= l(:field_redmine_gcal_event_location) %></th></tr>
+    <% rows = @events.map { |e| [e.local_start_date(@tz), e] } + @issues.map { |i| [(i.start_date || i.due_date), i] } %>
+    <% rows.sort_by { |d, _| d }.each do |_d, obj| %>
+      <tr>
+        <% if obj.is_a?(RedmineGcalEvent) %>
+          <td style="white-space:nowrap"><%= redmine_gcal_event_when(obj) %></td>
+          <td><span class="eve-dot" style="background:<%= obj.color %>"></span><%= link_to obj.title, redmine_gcal_event_path(obj) %>
+            <% if obj.category.present? %><em>(<%= obj.category %>)</em><% end %></td>
+          <td><%= obj.location %></td>
+        <% else %>
+          <td style="white-space:nowrap"><%= [obj.start_date, obj.due_date].compact.uniq.map { |x| format_date(x) }.join(' – ') %></td>
+          <td><span class="eve-dot" style="background:<%= RedmineGcalEvents::ISSUE_COLOR %>"></span><%= link_to "##{obj.id} #{obj.subject}", issue_path(obj) %> <em>(<%= obj.project.name %>)</em></td>
+          <td><%= obj.tracker.name %></td>
+        <% end %>
+      </tr>
+    <% end %>
+  </table>
+<% end %>

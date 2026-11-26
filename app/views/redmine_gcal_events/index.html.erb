@@ -1,0 +1,20 @@
+<% html_title l(:label_redmine_gcal_events) %>
+<%= render 'styles' %>
+
+<div class="contextual">
+  <% if @can_manage %>
+    <%= link_to l(:label_redmine_gcal_event_new), new_redmine_gcal_event_path(@project ? { project_id: @project.identifier } : {}), class: 'icon icon-add' %>
+  <% end %>
+</div>
+
+<%= render 'toolbar' %>
+
+<div id="eve-wrap">
+  <% case @view
+     when 'month' %><%= render 'month' %>
+  <% when 'week', 'day' %><%= render 'timegrid' %>
+  <% else %><%= render 'list' %>
+  <% end %>
+</div>
+
+<%= render 'scripts' %>

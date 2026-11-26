@@ -1,0 +1,81 @@
+<% tz = redmine_gcal_event_tz %>
+<%= error_messages_for 'event' %>
+<div class="box tabular">
+  <p><label for="event_title"><%= l(:field_redmine_gcal_event_title) %> <span class="required">*</span></label>
+    <%= text_field_tag 'event[title]', @event.title, id: 'event_title', size: 60, required: true %></p>
+  <p><label for="event_all_day"><%= l(:field_redmine_gcal_event_all_day) %></label>
+    <%= hidden_field_tag 'event[all_day]', '0', id: nil %>
+    <%= check_box_tag 'event[all_day]', '1', @event.all_day, id: 'event_all_day' %></p>
+  <div id="timed" style="<%= 'display:none' if @event.all_day %>">
+    <p><label for="event_starts_at"><%= l(:field_redmine_gcal_event_starts_at) %> <span class="required">*</span></label>
+      <%= text_field_tag 'event[starts_at]', redmine_gcal_event_input_value(@event.starts_at, tz), id: 'event_starts_at', type: 'datetime-local' %></p>
+    <p><label for="event_ends_at"><%= l(:field_redmine_gcal_event_ends_at) %> <span class="required">*</span></label>
+      <%= text_field_tag 'event[ends_at]', redmine_gcal_event_input_value(@event.ends_at, tz), id: 'event_ends_at', type: 'datetime-local' %></p>
+  </div>
+  <div id="alldaybox" style="<%= 'display:none' unless @event.all_day %>">
+    <p><label for="event_start_date"><%= l(:field_redmine_gcal_event_start_date) %></label>
+      <%= text_field_tag 'event[start_date]', (@event.starts_at ? @event.local_start_date(tz).iso8601 : nil), id: 'event_start_date', type: 'date' %></p>
+    <p><label for="event_end_date"><%= l(:field_redmine_gcal_event_end_date) %></label>
+      <%= text_field_tag 'event[end_date]', (@event.ends_at ? @event.local_end_date(tz).iso8601 : nil), id: 'event_end_date', type: 'date' %></p>
+  </div>
+  <% cats = RedmineGcalEvents::Config.categories %>
+  <% if cats.any? %>
+    <p><label for="event_category"><%= l(:field_redmine_gcal_event_category) %></label>
+      <%= select_tag 'event[category]', options_for_select([''] + cats.map { |c| c[:name] }, @event.category), id: 'event_category' %></p>
+  <% end %>
+  <p><label for="event_location"><%= l(:field_redmine_gcal_event_location) %></label>
+    <%= text_field_tag 'event[location]', @event.location, id: 'event_location', size: 60 %></p>
+  <p><label for="event_project_id"><%= l(:field_project) %></label>
+    <%= select_tag 'event[project_id]', options_from_collection_for_select(Project.visible.active.sorted, :id, :name, @event.project_id), include_blank: true, id: 'event_project_id' %></p>
+  <% if defined?(::Contact) %>
+    <p><label for="gcal_contact_q"><%= l(:field_redmine_gcal_event_contact) %></label>
+      <% c = @event.contact %>
+      <%= hidden_field_tag 'event[contact_id]', @event.contact_id, id: 'event_contact_id' %>
+      <%= text_field_tag 'gcal_contact_q', (c ? c.name : ''), id: 'gcal_contact_q', size: 40, autocomplete: 'off', placeholder: l(:label_gcal_contact_search_placeholder) %>
+      <a href="#" id="gcal_contact_clear" title="<%= l(:button_clear) %>" style="<%= 'display:none' unless c %>">✕</a>
+      <span id="gcal_contact_results" style="display:none;position:absolute;background:#fff;border:1px solid #ccc;border-radius:4px;box-shadow:0 4px 10px rgba(0,0,0,.15);z-index:50;min-width:320px;max-height:260px;overflow:auto"></span></p>
+    <script>
+      (function () {
+        var q = document.getElementById('gcal_contact_q'), res = document.getElementById('gcal_contact_results'),
+            hid = document.getElementById('event_contact_id'), clr = document.getElementById('gcal_contact_clear'), t = null;
+        function esc(s) { var d = document.createElement('div'); d.textContent = s; return d.innerHTML; }
+        q.addEventListener('input', function () {
+          hid.value = ''; clr.style.display = 'none';
+          clearTimeout(t);
+          if (q.value.trim().length < 2) { res.style.display = 'none'; return; }
+          t = setTimeout(function () {
+            fetch('<%= redmine_gcal_events_contacts_search_path %>?q=' + encodeURIComponent(q.value.trim()), { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
+              .then(function (r) { return r.json(); }).then(function (list) {
+                res.innerHTML = list.length ? '' : '<div style="padding:6px 10px;color:#888"><%= j l(:label_no_data) %></div>';
+                list.forEach(function (c) {
+                  var a = document.createElement('a'); a.href = '#'; a.style.cssText = 'display:block;padding:6px 10px;text-decoration:none;color:#222';
+                  a.innerHTML = (c.type === 'company' ? '🏢 ' : '👤 ') + esc(c.name) + (c.company ? ' <small style="color:#888">(' + esc(c.company) + ')</small>' : '');
+                  a.addEventListener('click', function (ev) { ev.preventDefault(); hid.value = c.id; q.value = c.name; clr.style.display = ''; res.style.display = 'none'; });
+                  res.appendChild(a);
+                });
+                res.style.display = 'block';
+              });
+          }, 250);
+        });
+        clr.addEventListener('click', function (ev) { ev.preventDefault(); hid.value = ''; q.value = ''; clr.style.display = 'none'; });
+        document.addEventListener('click', function (ev) { if (ev.target !== q) res.style.display = 'none'; });
+      })();
+    </script>
+  <% end %>
+  <p><label for="event_description"><%= l(:field_description) %></label>
+    <%= text_area_tag 'event[description]', @event.description, id: 'event_description', rows: 8, cols: 60 %></p>
+</div>
+<script>
+  (function () {
+    var cb = document.getElementById('event_all_day');
+    function sync() {
+      document.getElementById('timed').style.display = cb.checked ? 'none' : '';
+      document.getElementById('alldaybox').style.display = cb.checked ? '' : 'none';
+      if (cb.checked) {
+        var s = document.getElementById('event_start_date'), t = document.getElementById('event_starts_at');
+        if (!s.value && t.value) { s.value = t.value.slice(0, 10); }
+      }
+    }
+    cb.addEventListener('change', sync);
+  })();
+</script>

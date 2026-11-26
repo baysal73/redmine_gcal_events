@@ -1,0 +1,52 @@
+<style>
+  .eve-bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px; }
+  .eve-bar h2 { margin:0 8px; min-width:10em; text-align:center; }
+  .eve-bar .eve-spacer { flex:1; }
+  .eve-seg-btns a.button.current { background:#2d3a7a; color:#fff; border-color:#2d3a7a; }
+  .eve-filter { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin:0 0 12px; padding:8px 10px; background:#f6f7fb; border-radius:6px; }
+  .eve-filter input[type=search], .eve-filter select { height:30px; }
+  .eve-legend label { margin-right:12px; font-size:0.85rem; cursor:pointer; }
+  .eve-dot { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:4px; vertical-align:middle; }
+  .eve-cal { width:100%; border-collapse:collapse; table-layout:fixed; background:#fff; }
+  .eve-cal th { padding:6px; background:#f3f3f3; border:1px solid #ddd; font-weight:600; }
+  .eve-cal th a { color:inherit; text-decoration:none; }
+  .eve-cal td { vertical-align:top; height:112px; border:1px solid #ddd; padding:3px 4px; overflow:hidden; transition:background .1s; }
+  .eve-cal.allday td { height:auto; min-height:30px; }
+  .eve-cal td.other { background:#fafafa; color:#aaa; }
+  .eve-cal td.today { background:#fffbe6; }
+  .eve-cal td.dragover { background:#e3f0ff; outline:2px dashed #5b8def; outline-offset:-3px; }
+  .eve-day { font-size:0.8rem; color:#666; display:flex; justify-content:space-between; }
+  .eve-cal td.today .eve-day span { background:#2d3a7a; color:#fff; border-radius:10px; padding:0 6px; }
+  .eve-day a.add { visibility:hidden; text-decoration:none; font-weight:bold; }
+  .eve-cal td:hover .eve-day a.add { visibility:visible; }
+  .eve-item { display:block; font-size:0.78rem; line-height:1.25; margin:2px 0; padding:2px 5px; border-radius:4px;
+    overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-decoration:none; cursor:pointer; --c:#2d3a7a; }
+  .eve-item.ev { background:color-mix(in srgb, var(--c) 14%, #fff); color:#1e1e2e; border-left:3px solid var(--c); }
+  .eve-item.ev.allday { background:var(--c); color:#fff; }
+  .eve-item.is { background:#fff1dc; color:#6b3d00; border-left:3px solid #e8890c; }
+  .eve-item[draggable=true] { cursor:grab; }
+  .eve-item.dragging { opacity:.4; }
+  .eve-hide-ev .eve-item.ev, .eve-hide-ev .eve-seg, .eve-hide-is .eve-item.is { display:none; }
+  .eve-list td, .eve-list th { padding:7px 10px; border-bottom:1px solid #e5e5e5; text-align:left; vertical-align:top; }
+  .eve-toast { position:fixed; bottom:18px; right:18px; background:#b3261e; color:#fff; padding:10px 14px; border-radius:6px; display:none; z-index:9999; }
+
+  .eve-grid-scroll { max-height:640px; overflow-y:auto; border:1px solid #ddd; border-top:0; background:#fff; position:relative; }
+  .eve-grid { display:grid; position:relative; }
+  .eve-hours { position:relative; border-right:1px solid #ddd; }
+  .eve-hours span { position:absolute; right:6px; font-size:0.7rem; color:#888; transform:translateY(-50%); }
+  .eve-col { position:relative; border-right:1px solid #eee; cursor:cell; }
+  .eve-col.today { background:#fffdf0; }
+  .eve-line { position:absolute; left:0; right:0; border-top:1px solid #eee; pointer-events:none; }
+  .eve-line.half { border-top-style:dotted; }
+  .eve-now { position:absolute; left:0; right:0; border-top:2px solid #d93025; z-index:3; pointer-events:none; }
+  .eve-seg { position:absolute; box-sizing:border-box; overflow:hidden; padding:2px 5px; border-radius:5px; font-size:0.76rem; line-height:1.25;
+    background:color-mix(in srgb, var(--c) 18%, #fff); border-left:4px solid var(--c); color:#1e1e2e; text-decoration:none; z-index:2;
+    touch-action:none; cursor:pointer; box-shadow:0 1px 2px rgba(0,0,0,.12); --c:#2d3a7a; }
+  .eve-seg[data-whole="1"].can-move { cursor:grab; }
+  .eve-seg.moving { opacity:.85; z-index:5; cursor:grabbing; box-shadow:0 4px 10px rgba(0,0,0,.3); }
+  .eve-seg b { display:block; font-weight:600; }
+  .eve-seg .tm { font-size:0.7rem; color:#555; }
+  .eve-resize { position:absolute; left:0; right:0; bottom:0; height:7px; cursor:ns-resize; }
+  .eve-colhead { text-align:center; }
+  @media (max-width: 800px) { .eve-cal td { height:80px; } .eve-cal th { font-size:0.75rem; padding:3px; } }
+</style>

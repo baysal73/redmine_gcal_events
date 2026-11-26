@@ -1,0 +1,21 @@
+<% html_title @event.title %>
+<div class="contextual">
+  <% if User.current.allowed_to?({ controller: 'redmine_gcal_events', action: 'edit' }, nil, global: true) %>
+    <%= link_to l(:button_edit), edit_redmine_gcal_event_path(@event), class: 'icon icon-edit' %>
+    <%= link_to l(:button_delete), redmine_gcal_event_path(@event), method: :delete, data: { confirm: l(:text_are_you_sure) }, class: 'icon icon-del' %>
+  <% end %>
+</div>
+<h2><%= @event.title %></h2>
+<div class="box">
+  <p><strong><%= l(:label_redmine_gcal_event_when) %>:</strong> <%= redmine_gcal_event_when(@event) %></p>
+  <% if @event.category.present? %><p><strong><%= l(:field_redmine_gcal_event_category) %>:</strong> <span class="eve-dot" style="display:inline-block;width:10px;height:10px;border-radius:3px;background:<%= @event.color %>"></span> <%= @event.category %></p><% end %>
+  <% c = @event.contact %>
+  <% if c && c.visible? %>
+    <p><strong><%= l(:field_redmine_gcal_event_contact) %>:</strong>
+      <%= link_to c.name, { controller: 'contacts', action: 'show', id: c.id, project_id: (c.project || @event.project) } %></p>
+  <% end %>
+  <% if @event.location.present? %><p><strong><%= l(:field_redmine_gcal_event_location) %>:</strong> <%= @event.location %></p><% end %>
+  <% if @event.project %><p><strong><%= l(:field_project) %>:</strong> <%= link_to_project @event.project %></p><% end %>
+  <% if @event.description.present? %><div class="wiki"><%= simple_format(h(@event.description)) %></div><% end %>
+</div>
+<p><%= link_to "« #{l(:label_redmine_gcal_events)}", redmine_gcal_events_path %></p>

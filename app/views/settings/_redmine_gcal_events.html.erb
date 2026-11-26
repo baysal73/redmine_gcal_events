@@ -1,0 +1,77 @@
+<% s = RedmineGcalEvents::DEFAULTS.merge(@settings.is_a?(Hash) ? @settings : {}) %>
+<% creds = RedmineGcalEvents::Crypto.decrypt(s['gcal_credentials_enc']) %>
+<% last = RedmineGcalEvents::Syncer.status %>
+<%= hidden_field_tag 'settings[gcal_credentials_enc]', s['gcal_credentials_enc'], id: nil %>
+
+<fieldset class="box tabular">
+  <legend><%= l(:label_gcal_settings_access) %></legend>
+  <p><label><%= l(:label_gcal_access_mode) %></label>
+    <%= select_tag 'settings[access_mode]', options_for_select([[l(:label_gcal_access_permission), 'permission'], [l(:label_gcal_access_everyone), 'everyone']], s['access_mode']) %>
+    <em class="info"><%= l(:label_gcal_access_mode_hint) %></em></p>
+  <p><label><%= l(:label_gcal_disable_core_calendar) %></label>
+    <%= hidden_field_tag 'settings[disable_core_calendar]', '0', id: nil %>
+    <%= check_box_tag 'settings[disable_core_calendar]', '1', s['disable_core_calendar'].to_s == '1' %>
+    <em class="info"><%= l(:label_gcal_disable_core_calendar_hint) %></em></p>
+</fieldset>
+
+<fieldset class="box tabular">
+  <legend><%= l(:label_gcal_settings_appearance) %></legend>
+  <p><label><%= l(:label_gcal_categories) %></label>
+    <%= text_area_tag 'settings[categories]', s['categories'], rows: 6, cols: 40, placeholder: "YK | #2d3a7a\nPR & AR-GE | #0b7a75\nBölge 1 | #b3261e" %>
+    <em class="info"><%= l(:label_gcal_categories_hint) %></em></p>
+  <p><label><%= l(:label_gcal_hours) %></label>
+    <%= number_field_tag 'settings[week_start_hour]', s['week_start_hour'], min: 0, max: 22, size: 3 %> –
+    <%= number_field_tag 'settings[week_end_hour]', s['week_end_hour'], min: 1, max: 24, size: 3 %> <%= l(:label_gcal_hours_unit) %></p>
+</fieldset>
+
+<fieldset class="box tabular">
+  <legend><%= l(:label_gcal_settings_issues) %></legend>
+  <p><label><%= l(:label_gcal_issue_trackers) %></label>
+    <%= hidden_field_tag 'settings[issue_tracker_ids][]', '', id: nil %>
+    <% Tracker.sorted.each do |t| %>
+      <label class="block" style="display:block;float:none;width:auto;text-align:left;margin-left:0">
+        <%= check_box_tag 'settings[issue_tracker_ids][]', t.id, Array(s['issue_tracker_ids']).map(&:to_s).include?(t.id.to_s), id: "gcal_tracker_#{t.id}" %> <%= t.name %>
+      </label>
+    <% end %>
+    <em class="info"><%= l(:label_gcal_issue_trackers_hint) %></em></p>
+  <p><label><%= l(:label_gcal_issue_include_closed) %></label>
+    <%= hidden_field_tag 'settings[issue_include_closed]', '0', id: nil %>
+    <%= check_box_tag 'settings[issue_include_closed]', '1', s['issue_include_closed'].to_s == '1' %></p>
+</fieldset>
+
+<fieldset class="box tabular">
+  <legend><%= l(:label_gcal_settings_google) %></legend>
+  <p><label><%= l(:label_gcal_gcal_enabled) %></label>
+    <%= hidden_field_tag 'settings[gcal_enabled]', '0', id: nil %>
+    <%= check_box_tag 'settings[gcal_enabled]', '1', s['gcal_enabled'].to_s == '1' %></p>
+  <p><label><%= l(:label_gcal_gcal_calendar_id) %></label>
+    <%= text_field_tag 'settings[gcal_calendar_id]', s['gcal_calendar_id'], size: 50, placeholder: 'name@gmail.com' %></p>
+  <p><label><%= l(:label_gcal_gcal_credentials) %></label>
+    <% if creds %>
+      <strong><%= creds['client_email'] %></strong> <em>(<%= l(:label_gcal_gcal_key_saved) %>)</em><br>
+      <label style="float:none;width:auto;text-align:left;margin:0"><%= check_box_tag 'settings[gcal_credentials_clear]', '1', false %> <%= l(:label_gcal_gcal_key_remove) %></label><br>
+    <% end %>
+    <%= text_area_tag 'settings[gcal_credentials_new]', '', rows: 5, cols: 60, placeholder: l(:label_gcal_gcal_key_placeholder), autocomplete: 'off' %>
+    <em class="info"><%= l(:label_gcal_gcal_key_hint) %></em></p>
+  <p><label><%= l(:label_gcal_gcal_time_zone) %></label>
+    <%= select_tag 'settings[gcal_time_zone]', options_for_select(ActiveSupport::TimeZone.all.map { |z| ["#{z.name} (#{z.tzinfo.name})", z.tzinfo.name] }.uniq { |x| x[1] }, s['gcal_time_zone']) %></p>
+  <p><label><%= l(:label_gcal_gcal_interval) %></label>
+    <%= number_field_tag 'settings[sync_interval]', s['sync_interval'], min: 1, max: 1440, size: 4 %> <%= l(:label_gcal_gcal_minutes) %></p>
+  <p><label><%= l(:label_gcal_gcal_status) %></label>
+    <% if last %>
+      <%= last['ok'] ? '✔' : '✖' %>
+      <%= last['finished_at'] ? format_time(Time.iso8601(last['finished_at'])) : '' %>
+      <% if last['stats'].present? %><em>(<%= last['stats'].map { |k, v| "#{k}: #{v}" }.join(', ') %>)</em><% end %>
+      <% if last['message'].present? %><br><span class="error"><%= last['message'] %></span><% end %>
+      <% Array(last['log']).each do |l_| %><br><small><%= l_ %></small><% end %>
+    <% else %>
+      <em><%= l(:label_gcal_gcal_never) %></em>
+    <% end %>
+  </p>
+  <p>
+    <%= link_to l(:label_gcal_gcal_test), redmine_gcal_events_test_connection_path, method: :post, class: 'icon icon-checked' %>
+    &nbsp;
+    <%= link_to l(:label_gcal_gcal_sync_now), redmine_gcal_events_sync_now_path, method: :post, class: 'icon icon-reload' %>
+    <em class="info"><%= l(:label_gcal_gcal_save_first) %></em>
+  </p>
+</fieldset>

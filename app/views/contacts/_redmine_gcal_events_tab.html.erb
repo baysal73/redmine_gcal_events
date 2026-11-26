@@ -1,0 +1,27 @@
+<% tz = User.current.time_zone || ActiveSupport::TimeZone[RedmineGcalEvents::Config.time_zone] || ActiveSupport::TimeZone['Europe/Berlin'] %>
+<% evs = RedmineGcalEvent.where(contact_id: @contact.id).order(starts_at: :desc).limit(100).to_a %>
+<% now = Time.now.utc %>
+<% upcoming, past = evs.partition { |e| e.ends_at >= now } %>
+<div style="margin:8px 0 14px">
+  <% if RedmineGcalEvents::Access.can_manage?(User.current) %>
+    <%= link_to l(:label_redmine_gcal_event_new), new_redmine_gcal_event_path(contact_id: @contact.id), class: 'icon icon-add' %>
+  <% end %>
+</div>
+<% if evs.empty? %>
+  <p class="nodata"><%= l(:label_no_data) %></p>
+<% else %>
+  <% { l(:label_gcal_contact_upcoming) => upcoming.reverse, l(:label_gcal_contact_past) => past }.each do |title, list| %>
+    <% next if list.empty? %>
+    <h3><%= title %></h3>
+    <table class="list" style="width:100%">
+      <% list.each do |ev| %>
+        <% s = ev.starts_at.in_time_zone(tz) %>
+        <tr>
+          <td style="white-space:nowrap;width:12em"><%= ev.all_day ? format_date(ev.starts_at.utc.to_date) : "#{format_date(s.to_date)} #{s.strftime('%H:%M')}" %></td>
+          <td><span style="display:inline-block;width:9px;height:9px;border-radius:3px;background:<%= ev.color %>;margin-right:4px"></span><%= link_to ev.title, redmine_gcal_event_path(ev) %></td>
+          <td><%= ev.location %></td>
+        </tr>
+      <% end %>
+    </table>
+  <% end %>
+<% end %>

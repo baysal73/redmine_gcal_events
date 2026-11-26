@@ -1,0 +1,11 @@
+<% if kind == :event %>
+  <% label = obj.all_day ? obj.title : "#{obj.starts_at.in_time_zone(@tz).strftime('%H:%M')} #{obj.title}" %>
+  <%= link_to label, redmine_gcal_event_path(obj), class: "eve-item ev #{'allday' if obj.all_day}", style: gcal_chip_style(obj.color),
+        title: "#{obj.title} – #{redmine_gcal_event_when(obj)}", draggable: (@can_manage ? 'true' : nil),
+        data: { type: 'event', id: obj.id, date: d.iso8601, allday: (obj.all_day ? 1 : 0) } %>
+<% else %>
+  <% editable = obj.editable?(User.current) %>
+  <%= link_to "##{obj.id} #{obj.subject}", issue_path(obj), class: 'eve-item is',
+        title: "#{obj.tracker.name} ##{obj.id}: #{obj.subject} (#{obj.project.name})",
+        draggable: (editable ? 'true' : nil), data: { type: 'issue', id: obj.id, date: d.iso8601 } %>
+<% end %>

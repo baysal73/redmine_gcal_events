@@ -1,0 +1,124 @@
+<div class="eve-toast" id="eve-toast"></div>
+<script>
+(function () {
+  var wrap = document.getElementById('eve-wrap');
+  function store(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  [['ev', 'eve-show-ev'], ['is', 'eve-show-is']].forEach(function (p) {
+    var cb = document.getElementById(p[1]); if (!cb) return;
+    if (load('gcal_' + p[0]) === '0') { cb.checked = false; }
+    function apply() { wrap.classList.toggle('eve-hide-' + p[0], !cb.checked); store('gcal_' + p[0], cb.checked ? '1' : '0'); }
+    cb.addEventListener('change', apply); apply();
+  });
+
+  var toast = document.getElementById('eve-toast');
+  function showError(msg) { toast.textContent = msg; toast.style.display = 'block'; setTimeout(function () { toast.style.display = 'none'; }, 5000); }
+  var csrf = document.querySelector('meta[name=csrf-token]');
+  var projectId = <%= (@project ? @project.identifier : '').to_json.html_safe %>;
+  function postMove(url, data) {
+    var body = new URLSearchParams(data);
+    if (projectId) body.append('project_id', projectId);
+    return fetch(url, { method: 'POST', credentials: 'same-origin',
+      headers: { 'X-CSRF-Token': csrf ? csrf.content : '', 'Accept': 'application/json' }, body: body })
+      .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (res) { if (res.ok) { window.location.reload(); } else { showError((res.j && res.j.error) || 'Error'); } })
+      .catch(function () { showError('Network error'); });
+  }
+
+  // ---- day cells (month and all-day row): HTML5 drag and drop by whole days ----
+  document.querySelectorAll('.eve-cal').forEach(function (table) {
+    var dragged = null;
+    table.addEventListener('dragstart', function (e) {
+      var el = e.target.closest ? e.target.closest('.eve-item[draggable=true]') : null;
+      if (!el) return;
+      dragged = el; el.classList.add('dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', el.dataset.type + ':' + el.dataset.id);
+    });
+    table.addEventListener('dragend', function () {
+      if (dragged) dragged.classList.remove('dragging'); dragged = null;
+      table.querySelectorAll('td.dragover').forEach(function (td) { td.classList.remove('dragover'); });
+    });
+    table.addEventListener('dragover', function (e) {
+      var td = e.target.closest('td[data-date]'); if (!td || !dragged) return;
+      e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+      table.querySelectorAll('td.dragover').forEach(function (x) { if (x !== td) x.classList.remove('dragover'); });
+      td.classList.add('dragover');
+    });
+    table.addEventListener('drop', function (e) {
+      var td = e.target.closest('td[data-date]'); if (!td || !dragged) return;
+      e.preventDefault();
+      var from = new Date(dragged.dataset.date + 'T00:00:00Z'), to = new Date(td.dataset.date + 'T00:00:00Z');
+      var delta = Math.round((to - from) / 86400000);
+      if (!delta) return;
+      postMove(table.dataset.moveUrl, { type: dragged.dataset.type, id: dragged.dataset.id, delta: delta });
+    });
+  });
+
+  // ---- time grid (week/day): pointer events for moving and resizing ----
+  var grid = document.getElementById('eve-grid');
+  if (!grid) return;
+  var sh = parseInt(grid.dataset.startHour, 10), px = parseFloat(grid.dataset.px), canManage = grid.dataset.canManage === '1';
+  var cols = Array.prototype.slice.call(grid.querySelectorAll('.eve-col'));
+  var SNAP = 15, justDragged = false;
+  var minPerPx = 60 / px;
+
+  // on open, scroll to the first event or the current time
+  var firstSeg = grid.querySelector('.eve-seg'), nowLine = grid.querySelector('.eve-now');
+  var target = firstSeg ? parseFloat(firstSeg.style.top) : (nowLine ? parseFloat(nowLine.style.top) : (8 - sh) * px);
+  grid.scrollTop = Math.max(0, target - 40);
+
+  grid.addEventListener('click', function (e) {
+    if (justDragged) { e.preventDefault(); e.stopPropagation(); justDragged = false; return; }
+    var col = e.target.classList && e.target.classList.contains('eve-col') || (e.target.classList && e.target.classList.contains('eve-line')) ? e.target.closest('.eve-col') : null;
+    if (!col || !canManage) return;
+    var y = e.clientY - col.getBoundingClientRect().top;
+    var mins = sh * 60 + Math.round(y * minPerPx / 30) * 30;
+    var url = grid.dataset.newUrl + (grid.dataset.newUrl.indexOf('?') > -1 ? '&' : '?') + 'date=' + col.dataset.date + '&time=' + String(Math.floor(mins / 60)).padStart(2, '0') + ':' + String(mins % 60).padStart(2, '0');
+    window.location = url;
+  }, true);
+
+  var st = null;
+  grid.addEventListener('pointerdown', function (e) {
+    if (!canManage || e.button) return;
+    var seg = e.target.closest('.eve-seg'); if (!seg || seg.dataset.whole !== '1') return;
+    var mode = e.target.classList.contains('eve-resize') ? 'resize' : 'move';
+    st = { seg: seg, mode: mode, x: e.clientX, y: e.clientY, top: parseFloat(seg.style.top), h: parseFloat(seg.style.height),
+           colIdx: cols.indexOf(seg.closest('.eve-col')), moved: false, dm: 0, dc: 0 };
+    seg.setPointerCapture(e.pointerId);
+  });
+  grid.addEventListener('pointermove', function (e) {
+    if (!st) return;
+    var dx = e.clientX - st.x, dy = e.clientY - st.y;
+    if (!st.moved && Math.hypot(dx, dy) < 5) return;
+    st.moved = true; st.seg.classList.add('moving');
+    st.dm = Math.round(dy * minPerPx / SNAP) * SNAP;
+    if (st.mode === 'resize') {
+      st.seg.style.height = Math.max(px / 4, st.h + st.dm / minPerPx) + 'px';
+    } else {
+      st.seg.style.top = (st.top + st.dm / minPerPx) + 'px';
+      var idx = st.colIdx;
+      cols.forEach(function (c, i) { var r = c.getBoundingClientRect(); if (e.clientX >= r.left && e.clientX < r.right) idx = i; });
+      st.dc = idx - st.colIdx;
+      var cw = cols.length > 1 ? cols[1].getBoundingClientRect().left - cols[0].getBoundingClientRect().left : 0;
+      st.seg.style.transform = 'translateX(' + (st.dc * cw) + 'px)';
+    }
+  });
+  function finish(e) {
+    if (!st) return;
+    var s = st; st = null;
+    s.seg.classList.remove('moving');
+    if (!s.moved) return;
+    justDragged = true; setTimeout(function () { justDragged = false; }, 50);
+    if (s.mode === 'resize') {
+      if (!s.dm) { s.seg.style.height = s.h + 'px'; return; }
+      postMove(grid.dataset.moveUrl, { type: 'event', id: s.seg.dataset.id, resize_minutes: s.dm });
+    } else {
+      if (!s.dm && !s.dc) { s.seg.style.top = s.top + 'px'; s.seg.style.transform = ''; return; }
+      postMove(grid.dataset.moveUrl, { type: 'event', id: s.seg.dataset.id, delta: s.dc, delta_minutes: s.dm });
+    }
+  }
+  grid.addEventListener('pointerup', finish);
+  grid.addEventListener('pointercancel', function () { if (st) { st.seg.classList.remove('moving'); st = null; } });
+})();
+</script>

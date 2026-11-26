@@ -1,0 +1,53 @@
+<% base = gcal_base_params %>
+<div class="eve-bar">
+  <% case @view
+     when 'month' %>
+    <%= link_to '‹', redmine_gcal_events_path(base.merge(month: (@month << 1).strftime('%Y-%m'))), class: 'button' %>
+    <h2><%= "#{month_name(@month.month)} #{@month.year}" %></h2>
+    <%= link_to '›', redmine_gcal_events_path(base.merge(month: (@month >> 1).strftime('%Y-%m'))), class: 'button' %>
+  <% when 'week' %>
+    <%= link_to '‹', redmine_gcal_events_path(base.merge(view: 'week', date: (@from - 7).iso8601)), class: 'button' %>
+    <h2><%= "#{format_date(@from)} – #{format_date(@to)}" %></h2>
+    <%= link_to '›', redmine_gcal_events_path(base.merge(view: 'week', date: (@from + 7).iso8601)), class: 'button' %>
+  <% when 'day' %>
+    <%= link_to '‹', redmine_gcal_events_path(base.merge(view: 'day', date: (@from - 1).iso8601)), class: 'button' %>
+    <h2><%= "#{day_name(@from.wday)}, #{format_date(@from)}" %></h2>
+    <%= link_to '›', redmine_gcal_events_path(base.merge(view: 'day', date: (@from + 1).iso8601)), class: 'button' %>
+  <% else %>
+    <h2><%= l(:label_redmine_gcal_events) %></h2>
+  <% end %>
+  <%= link_to l(:label_today), redmine_gcal_events_path(base.merge(view: (@view == 'list' ? 'list' : @view))), class: 'button' %>
+  <span class="eve-spacer"></span>
+  <span class="eve-seg-btns">
+    <% { 'month' => :label_redmine_gcal_event_month, 'week' => :label_gcal_view_week, 'day' => :label_gcal_view_day, 'list' => :label_redmine_gcal_event_list }.each do |v, label| %>
+      <%= link_to l(label), redmine_gcal_events_path(base.merge(view: v, date: (@anchor.iso8601 unless v == 'list'))), class: "button #{'current' if @view == v}" %>
+    <% end %>
+  </span>
+</div>
+
+<%= form_tag redmine_gcal_events_path, method: :get, class: 'eve-filter' do %>
+  <%= hidden_field_tag 'view', @view, id: nil %>
+  <%= hidden_field_tag 'date', @anchor.iso8601, id: nil %>
+  <%= hidden_field_tag 'project_id', @project.identifier, id: nil if @project %>
+  <%= search_field_tag 'q', @q, placeholder: l(:label_gcal_search_placeholder), id: 'eve-q', size: 24 %>
+  <% cats = RedmineGcalEvents::Config.categories %>
+  <% if cats.any? %>
+    <%= select_tag 'category', options_for_select([[l(:label_gcal_all_categories), '']] + cats.map { |c| [c[:name], c[:name]] }, @category), id: 'eve-category' %>
+  <% end %>
+  <label><%= check_box_tag 'mine', '1', @mine, id: 'eve-mine' %> <%= l(:label_gcal_only_mine) %></label>
+  <%= submit_tag l(:button_apply), name: nil, class: 'small' %>
+  <% if @q.present? || @category || @mine %>
+    <%= link_to l(:button_clear), redmine_gcal_events_path({ view: @view, project_id: @project&.identifier }.compact), class: 'icon icon-reload' %>
+  <% end %>
+  <span class="eve-spacer"></span>
+  <span class="eve-legend">
+    <label><input type="checkbox" id="eve-show-ev" checked> <span class="eve-dot" style="background:<%= RedmineGcalEvents::DEFAULT_COLOR %>"></span><%= l(:label_gcal_legend_events) %></label>
+    <% if RedmineGcalEvents::Config.tracker_ids.any? %>
+      <label><input type="checkbox" id="eve-show-is" checked> <span class="eve-dot" style="background:<%= RedmineGcalEvents::ISSUE_COLOR %>"></span><%= l(:label_gcal_legend_issues) %></label>
+    <% end %>
+    <% cats.each do |c| %><span style="margin-right:8px;font-size:0.8rem"><span class="eve-dot" style="background:<%= c[:color] %>"></span><%= c[:name] %></span><% end %>
+  </span>
+<% end %>
+<% if @q.present? && @view != 'list' %>
+  <p class="info"><%= link_to l(:label_gcal_search_all), redmine_gcal_events_path(base.merge(view: 'list')) %></p>
+<% end %>

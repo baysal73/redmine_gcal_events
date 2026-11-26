@@ -1,0 +1,40 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  plugin:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: plugin
+      - uses: actions/checkout@v5
+        with:
+          repository: redmine/redmine
+          ref: 7.0-stable
+          path: redmine
+      - name: Database config (the Redmine Gemfile reads it during bundle install)
+        run: |
+          printf 'test:\n  adapter: sqlite3\n  database: db/test.sqlite3\n' > redmine/config/database.yml
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.4'
+          bundler-cache: true
+          working-directory: redmine
+      - name: Install plugin and prepare database
+        working-directory: redmine
+        env:
+          RAILS_ENV: test
+        run: |
+          cp -R "$GITHUB_WORKSPACE/plugin" plugins/redmine_gcal_events
+          bundle exec rake db:migrate
+          bundle exec rake redmine:plugins:migrate
+      - name: Run plugin tests
+        working-directory: redmine
+        env:
+          RAILS_ENV: test
+        run: bundle exec rake redmine:plugins:test NAME=redmine_gcal_events
